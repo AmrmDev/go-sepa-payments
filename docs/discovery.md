@@ -65,8 +65,11 @@ non-scope — and being able to say so in an interview is part of the point.
   consistency, and where not?
 - **Failure modes**: what happens when the worker crashes mid-debit? When a
   payment is duplicated? When settlement takes longer than 10 seconds?
-- **Limits**: the per-transaction limit and the exact Verification of Payee
-  behaviour are confirmed in issue #2 (map the SEPA Instant rules).
+- **Limits**: confirmed in issue #2 — the 2025 SCT Inst rulebook removed the
+  old €100,000 cap and the IPR sets no maximum; v1 keeps €100,000 as a
+  documented product limit. Verification of Payee is mandatory in the euro
+  area since 9 Oct 2025; v1 stores the payee name with no live VoP
+  integration. Details in `docs/sepa-instant-rules.md`.
 
 ## 7. What “discovery done” means
 
