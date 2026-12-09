@@ -5,8 +5,9 @@
 SEPA Instant payments backend in Go — the European equivalent of Pix.
 Idempotent payments, SQS/SNS messaging, and a race-condition-safe ledger on AWS.
 
-> Status: **discovery phase**. The product discovery lives in Notion; code
-> starts from the foundation tasks. Nothing here moves real money.
+> Status: **discovery phase**. Product discovery: [docs/discovery.md](docs/discovery.md)
+> (also tracked in Notion). Code starts from the foundation tasks. Nothing here
+> moves real money.
 
 ## What it does
 
@@ -51,6 +52,7 @@ go run ./cmd/api        # API on :8080, /health
 
 ```text
 cmd/api/                  # HTTP API entrypoint
+docs/discovery.md         # product discovery: problem, personas, scope
 .github/workflows/ci.yml  # build, vet, test on every push/PR
 docker-compose.yml        # LocalStack for local development
 ```
