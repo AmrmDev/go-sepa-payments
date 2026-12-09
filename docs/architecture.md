@@ -2,6 +2,9 @@
 
 > Designed 2026-12-09. Implements the rules in `docs/sepa-instant-rules.md`
 > and the scope in `docs/discovery.md`. The data model is detailed in issue #4.
+>
+> Diagram (happy path, AWS icons): [architecture.drawio](architecture.drawio)
+> — open it in draw.io (app.diagrams.net).
 
 ## 1. The big picture
 
