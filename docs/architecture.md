@@ -129,4 +129,58 @@ finishing late and looking instant.
 
 - Real bank rails (TIPS/RT1) and live Verification of Payee — simulated.
 - Authentication/authorization — out of v1 scope, noted as a gap.
-- ECS vs Lambda for production — decided in issue #22, not here.
+- ECS vs Lambda for production — Lambda for now, see §8; final call in issue #22.
+
+## 8. FinOps — Lambda vs containers
+
+### What Lambda costs
+
+- Pricing (x86, 2026): **$0.20 per 1M requests + $0.0000166667 per GB-second**.
+  Free tier: 1M requests + 400,000 GB-s per month, permanent.
+- At 512 MB and 200 ms per invocation, one invocation costs **~$1.87 per 1M**.
+  Each payment is 2 invocations (API + worker). Adding API Gateway ($1.00/1M),
+  SQS, SNS and DynamoDB, the all-in cost is roughly **$10 per 1M payments**.
+
+### Cost by volume (approximate, all-in)
+
+| Payments / month | Total / month |
+| --- | --- |
+| 1M | ~$0 (free tier) |
+| 10M | ~$100 |
+| 100M | ~$1,000 |
+| 1B | ~$10,000 |
+| 6B (Pix scale) | ~$60,000 |
+
+### Why the SEPA comparison is not Pix
+
+- SCT Inst processed **10.1B payments in 2025**, but spread across **~2,817
+  PSPs**. Scheme volume is not one participant's volume.
+- Pix did **63.8B transactions in 2024** as a single system, with a record day
+  of 252M transactions.
+- A mid-size PSP at 10–50M payments/month pays roughly $100–500/month on
+  Lambda. At that scale Lambda is financially viable.
+
+### Break-even
+
+- Above **~5M payments/month sustained**, a small Fargate task (~$18/month,
+  0.5 vCPU + 1 GB, always on) beats Lambda on pure compute. Above 100M/month
+  the gap is large.
+- Lambda wins on spiky or unpredictable traffic and zero operations: it scales
+  to zero and there is nothing to run. Containers win on high, steady volume,
+  where cost is fixed instead of per request.
+
+### What to watch at scale
+
+- Default concurrency limit of **1,000 simultaneous executions** (raiseable).
+- Cold starts: Go is fast, but they exist; provisioned concurrency costs extra.
+- **CloudWatch Logs** are billed per GB ingested — at billions of requests,
+  log volume is a real cost line. Log lean.
+- At Pix scale the bigger bill is usually DynamoDB and data transfer, not
+  Lambda itself.
+
+### Decision
+
+**Lambda now.** At portfolio scale (no real traffic) it is free and
+zero-operations. Revisit when sustained volume passes ~5M payments/month, in
+issue #22. The swap is contained: the API and the worker are separate
+entrypoints, so moving them to ECS changes the runtime, not the design.
