@@ -184,3 +184,23 @@ finishing late and looking instant.
 zero-operations. Revisit when sustained volume passes ~5M payments/month, in
 issue #22. The swap is contained: the API and the worker are separate
 entrypoints, so moving them to ECS changes the runtime, not the design.
+
+## 9. Resource naming (approved 2026-12-09)
+
+Convention: prefix `sepa-`, kebab-case, and the name says what the resource
+does, not the technology. No environment suffix in v1; production adds `-prod`
+at deploy time, not in the base name. All names respect AWS limits (Lambda ≤
+64 chars; SQS queue ≤ 80; SNS topic ≤ 256; hyphens allowed everywhere).
+
+| Resource | Name |
+| --- | --- |
+| API Gateway | `sepa-payments-gateway` |
+| Lambda — API (Go) | `sepa-payments-api` |
+| Lambda — settlement worker | `sepa-payments-worker` |
+| Lambda — notification subscriber | `sepa-payments-notification` |
+| Lambda — statement subscriber | `sepa-payments-statement` |
+| SQS queue | `sepa-payments-queue` |
+| SQS dead-letter queue | `sepa-payments-dlq` |
+| SNS topic | `sepa-payment-settled` (event: `payment.settled`) |
+
+DynamoDB table names are defined with the data model in issue #4.
