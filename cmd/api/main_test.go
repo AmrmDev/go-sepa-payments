@@ -3,6 +3,7 @@ package main
 import (
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/AmrmDev/go-sepa-payments/internal/application"
@@ -40,11 +41,13 @@ func TestRunInvalidAddr(t *testing.T) {
 }
 
 func TestBuildMuxHealthAndSeededAccount(t *testing.T) {
-	svc := application.NewAccountService(memory.NewAccountStore())
+	accountStore := memory.NewAccountStore()
+	svc := application.NewAccountService(accountStore)
 	if err := seedTestAccounts(svc); err != nil {
 		t.Fatalf("seedTestAccounts = %v, want nil", err)
 	}
-	mux := buildMux(svc)
+	paymentService := application.NewPaymentService(memory.NewPaymentStore(), accountStore)
+	mux := buildMux(svc, paymentService)
 
 	req := httptest.NewRequest("GET", "/health", nil)
 	rec := httptest.NewRecorder()
@@ -58,5 +61,15 @@ func TestBuildMuxHealthAndSeededAccount(t *testing.T) {
 	mux.ServeHTTP(rec, req)
 	if rec.Code != http.StatusOK {
 		t.Errorf("GET seeded account = %d, want 200: %s", rec.Code, rec.Body.String())
+	}
+
+	// The payments route is wired too: a payment between the seeded
+	// accounts is accepted with 202.
+	body := `{"from_iban":"DE89 3704 0044 0532 0130 00","to_iban":"FR14 2004 1010 0505 0001 3M02 606","payee_name":"Marie Dupont","amount_cents":5000,"currency":"EUR"}`
+	req = httptest.NewRequest("POST", "/payments", strings.NewReader(body))
+	rec = httptest.NewRecorder()
+	mux.ServeHTTP(rec, req)
+	if rec.Code != http.StatusAccepted {
+		t.Errorf("POST /payments = %d, want 202: %s", rec.Code, rec.Body.String())
 	}
 }

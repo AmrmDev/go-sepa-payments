@@ -46,8 +46,9 @@ func seedTestAccounts(service *application.AccountService) error {
 
 // buildMux wires the HTTP routes. Kept separate from main so the
 // wiring itself is testable without starting a server.
-func buildMux(accountService *application.AccountService) *http.ServeMux {
+func buildMux(accountService *application.AccountService, paymentService *application.PaymentService) *http.ServeMux {
 	accountHandler := transporthttp.NewAccountHandler(accountService)
+	paymentHandler := transporthttp.NewPaymentHandler(paymentService)
 	mux := http.NewServeMux()
 	mux.HandleFunc("/health", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
@@ -58,6 +59,7 @@ func buildMux(accountService *application.AccountService) *http.ServeMux {
 	})
 	mux.HandleFunc("POST /accounts", accountHandler.CreateAccount)
 	mux.HandleFunc("GET /accounts/{iban}", accountHandler.GetAccount)
+	mux.HandleFunc("POST /payments", paymentHandler.CreatePayment)
 	return mux
 }
 
@@ -66,8 +68,9 @@ func buildMux(accountService *application.AccountService) *http.ServeMux {
 // two-line entrypoint and run itself is testable — including its
 // error paths — without starting a real server in tests.
 func run(addr string) error {
-	store := memory.NewAccountStore()
-	accountService := application.NewAccountService(store)
+	accountStore := memory.NewAccountStore()
+	accountService := application.NewAccountService(accountStore)
+	paymentService := application.NewPaymentService(memory.NewPaymentStore(), accountStore)
 
 	if err := seedTestAccounts(accountService); err != nil {
 		return err
@@ -79,7 +82,7 @@ func run(addr string) error {
 	// sending headers slowly. 5s is generous for this API.
 	server := &http.Server{
 		Addr:              addr,
-		Handler:           buildMux(accountService),
+		Handler:           buildMux(accountService, paymentService),
 		ReadHeaderTimeout: 5 * time.Second,
 	}
 	return server.ListenAndServe()

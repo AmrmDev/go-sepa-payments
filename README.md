@@ -5,10 +5,10 @@
 SEPA Instant payments backend in Go — the European equivalent of Pix.
 Idempotent payments, SQS/SNS messaging, and a race-condition-safe ledger on AWS.
 
-> Status: **foundation / accounts API**. Discovery is done
+> Status: **accounts & payments API**. Discovery is done
 > ([docs/discovery.md](docs/discovery.md), rules, architecture, data model),
-> IBAN validation and the accounts API are implemented. Nothing here
-> moves real money.
+> IBAN validation, the accounts API and `POST /payments` are implemented.
+> Nothing here moves real money.
 
 ## What it does
 
@@ -72,14 +72,32 @@ curl -X POST localhost:8080/accounts \
   -d '{"iban": "GB29 NWBK 6016 1331 9268 19", "initial_balance_cents": 50000}'
 ```
 
+## Payments
+
+- `POST /payments` — create a payment, returns **202 Accepted** with the
+  payment in status `received`. The balance is **not** moved here —
+  settlement is the worker's job (issues #15–#18).
+  ```json
+  {"from_iban": "DE89 3704 0044 0532 0130 00", "to_iban": "FR14 2004 1010 0505 0001 3M02 606", "payee_name": "Marie Dupont", "amount_cents": 5000, "currency": "EUR"}
+  ```
+  Validation (issue #10): both IBANs (mod-97), payer ≠ payee, payee name
+  required, amount > 0 and ≤ €100,000 (10,000,000 cents), currency EUR.
+  Invalid input → 400; payer or payee account missing → 404.
+
+```bash
+curl -X POST localhost:8080/payments \
+  -H 'Content-Type: application/json' \
+  -d '{"from_iban": "DE89 3704 0044 0532 0130 00", "to_iban": "FR14 2004 1010 0505 0001 3M02 606", "payee_name": "Marie Dupont", "amount_cents": 5000, "currency": "EUR"}'
+```
+
 ## Project layout
 
 ```text
 cmd/api/                           # HTTP API entrypoint (+ test account seeds)
-internal/domain/                   # pure rules: IBAN validation, Account
-internal/application/              # use cases: AccountService
+internal/domain/                   # pure rules: IBAN validation, Account, Payment
+internal/application/              # use cases: AccountService, PaymentService
 internal/infrastructure/memory/    # in-memory repositories (dev/tests)
-internal/transport/http/           # HTTP handlers: POST/GET /accounts
+internal/transport/http/           # HTTP handlers: accounts, POST /payments
 docs/discovery.md                  # product discovery: problem, personas, scope
 docs/architecture.md               # architecture, trade-offs, resource naming
 docs/data-model.md                 # DynamoDB tables (issue #4)
