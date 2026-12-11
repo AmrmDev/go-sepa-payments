@@ -1,0 +1,62 @@
+package main
+
+import (
+	"net/http"
+	"net/http/httptest"
+	"testing"
+
+	"github.com/AmrmDev/go-sepa-payments/internal/application"
+	"github.com/AmrmDev/go-sepa-payments/internal/infrastructure/memory"
+)
+
+func TestSeedTestAccounts(t *testing.T) {
+	svc := application.NewAccountService(memory.NewAccountStore())
+	if err := seedTestAccounts(svc); err != nil {
+		t.Fatalf("seedTestAccounts = %v, want nil", err)
+	}
+	payer, err := svc.GetAccount("DE89370400440532013000")
+	if err != nil {
+		t.Fatalf("seeded payer not found: %v", err)
+	}
+	if payer.BalanceCents != 1_000_000_000 {
+		t.Errorf("seeded payer balance = %d, want 1000000000", payer.BalanceCents)
+	}
+	if _, err := svc.GetAccount("FR1420041010050500013M02606"); err != nil {
+		t.Errorf("seeded payee not found: %v", err)
+	}
+
+	// Seeding twice must fail: the accounts already exist.
+	if err := seedTestAccounts(svc); err == nil {
+		t.Error("second seedTestAccounts = nil, want a duplicate error")
+	}
+}
+
+func TestRunInvalidAddr(t *testing.T) {
+	// An unusable address makes ListenAndServe fail immediately,
+	// which covers run's wiring and server-start path.
+	if err := run("127.0.0.1:99999"); err == nil {
+		t.Error("run with an invalid port = nil, want an error")
+	}
+}
+
+func TestBuildMuxHealthAndSeededAccount(t *testing.T) {
+	svc := application.NewAccountService(memory.NewAccountStore())
+	if err := seedTestAccounts(svc); err != nil {
+		t.Fatalf("seedTestAccounts = %v, want nil", err)
+	}
+	mux := buildMux(svc)
+
+	req := httptest.NewRequest("GET", "/health", nil)
+	rec := httptest.NewRecorder()
+	mux.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Errorf("GET /health = %d, want 200", rec.Code)
+	}
+
+	req = httptest.NewRequest("GET", "/accounts/DE89370400440532013000", nil)
+	rec = httptest.NewRecorder()
+	mux.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Errorf("GET seeded account = %d, want 200: %s", rec.Code, rec.Body.String())
+	}
+}
