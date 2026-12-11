@@ -1,3 +1,3 @@
 module github.com/AmrmDev/go-sepa-payments
 
-go 1.25
+go 1.26
