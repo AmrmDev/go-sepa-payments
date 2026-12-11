@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log"
 	"net/http"
+	"time"
 
 	"github.com/AmrmDev/go-sepa-payments/internal/application"
 	"github.com/AmrmDev/go-sepa-payments/internal/infrastructure/memory"
@@ -73,7 +74,14 @@ func run(addr string) error {
 	}
 
 	log.Printf("go-sepa-payments listening on %s", addr)
-	server := &http.Server{Addr: addr, Handler: buildMux(accountService)}
+	// ReadHeaderTimeout is required by gosec (G112, Slowloris):
+	// without it a client can hold a connection open forever by
+	// sending headers slowly. 5s is generous for this API.
+	server := &http.Server{
+		Addr:              addr,
+		Handler:           buildMux(accountService),
+		ReadHeaderTimeout: 5 * time.Second,
+	}
 	return server.ListenAndServe()
 }
 
