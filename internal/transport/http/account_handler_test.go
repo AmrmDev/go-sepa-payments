@@ -63,6 +63,22 @@ func TestAccountHandlerErrors(t *testing.T) {
 		t.Errorf("invalid IBAN POST = %d, want 400", rec.Code)
 	}
 
+	// Malformed JSON → 400.
+	req = httptest.NewRequest("POST", "/accounts", bytes.NewReader([]byte("{not json")))
+	rec = httptest.NewRecorder()
+	mux.ServeHTTP(rec, req)
+	if rec.Code != http.StatusBadRequest {
+		t.Errorf("malformed JSON POST = %d, want 400", rec.Code)
+	}
+
+	// Invalid IBAN on GET → 400 (not 404: the IBAN itself is invalid).
+	req = httptest.NewRequest("GET", "/accounts/not-an-iban", nil)
+	rec = httptest.NewRecorder()
+	mux.ServeHTTP(rec, req)
+	if rec.Code != http.StatusBadRequest {
+		t.Errorf("invalid IBAN GET = %d, want 400", rec.Code)
+	}
+
 	// Missing account → 404.
 	req = httptest.NewRequest("GET", "/accounts/DE89370400440532013000", nil)
 	rec = httptest.NewRecorder()
