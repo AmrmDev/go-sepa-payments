@@ -3,6 +3,7 @@ package main
 
 import (
 	"encoding/json"
+	"fmt"
 	"log"
 	"net/http"
 
@@ -29,20 +30,23 @@ var testSeedAccounts = []struct {
 	{"FR14 2004 1010 0505 0001 3M02 606", 0},
 }
 
-func main() {
-	store := memory.NewAccountStore()
-	accountService := application.NewAccountService(store)
-
+// seedTestAccounts creates the test accounts through the use case and
+// returns the first error, so main can fail fast on a bad seed.
+func seedTestAccounts(service *application.AccountService) error {
 	for _, seed := range testSeedAccounts {
-		account, err := accountService.CreateAccount(seed.iban, seed.balance)
+		account, err := service.CreateAccount(seed.iban, seed.balance)
 		if err != nil {
-			log.Fatalf("seeding test account %s: %v", seed.iban, err)
+			return fmt.Errorf("seeding test account %s: %w", seed.iban, err)
 		}
 		log.Printf("test account seeded: %s balance_cents=%d", account.IBAN, account.BalanceCents)
 	}
+	return nil
+}
 
+// buildMux wires the HTTP routes. Kept separate from main so the
+// wiring itself is testable without starting a server.
+func buildMux(accountService *application.AccountService) *http.ServeMux {
 	accountHandler := transporthttp.NewAccountHandler(accountService)
-
 	mux := http.NewServeMux()
 	mux.HandleFunc("/health", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
@@ -53,9 +57,28 @@ func main() {
 	})
 	mux.HandleFunc("POST /accounts", accountHandler.CreateAccount)
 	mux.HandleFunc("GET /accounts/{iban}", accountHandler.GetAccount)
+	return mux
+}
 
-	log.Println("go-sepa-payments listening on :8080")
-	if err := http.ListenAndServe(":8080", mux); err != nil {
+// run wires the server and starts listening. It returns the listen
+// error (or a seed error) instead of exiting, so main stays a
+// two-line entrypoint and run itself is testable — including its
+// error paths — without starting a real server in tests.
+func run(addr string) error {
+	store := memory.NewAccountStore()
+	accountService := application.NewAccountService(store)
+
+	if err := seedTestAccounts(accountService); err != nil {
+		return err
+	}
+
+	log.Printf("go-sepa-payments listening on %s", addr)
+	server := &http.Server{Addr: addr, Handler: buildMux(accountService)}
+	return server.ListenAndServe()
+}
+
+func main() {
+	if err := run(":8080"); err != nil {
 		log.Fatal(err)
 	}
 }
