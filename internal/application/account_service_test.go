@@ -65,6 +65,36 @@ func TestAccountServiceDuplicate(t *testing.T) {
 	}
 }
 
+// failingAccountRepository simulates a store that fails, so the
+// service's error-propagation branches are covered too.
+type failingAccountRepository struct {
+	findErr error
+	saveErr error
+}
+
+func (f *failingAccountRepository) Save(_ *domain.Account) error {
+	return f.saveErr
+}
+
+func (f *failingAccountRepository) FindByIBAN(_ string) (*domain.Account, error) {
+	return nil, f.findErr
+}
+
+func TestAccountServiceRepositoryErrors(t *testing.T) {
+	// A FindByIBAN error other than "not found" must be propagated,
+	// not mistaken for "account does not exist".
+	svc := NewAccountService(&failingAccountRepository{findErr: errors.New("store down")})
+	if _, err := svc.CreateAccount("DE89 3704 0044 0532 0130 00", 0); err == nil || err.Error() != "store down" {
+		t.Errorf("CreateAccount with failing Find = %v, want 'store down'", err)
+	}
+
+	// A Save error must be propagated as well.
+	svc = NewAccountService(&failingAccountRepository{findErr: domain.ErrAccountNotFound, saveErr: errors.New("store down")})
+	if _, err := svc.CreateAccount("DE89 3704 0044 0532 0130 00", 0); err == nil || err.Error() != "store down" {
+		t.Errorf("CreateAccount with failing Save = %v, want 'store down'", err)
+	}
+}
+
 func TestAccountServiceInvalidAndNotFound(t *testing.T) {
 	svc := NewAccountService(newFakeAccountRepository())
 	if _, err := svc.CreateAccount("DE89 3704 0044 0532 0130 01", 0); err == nil {
