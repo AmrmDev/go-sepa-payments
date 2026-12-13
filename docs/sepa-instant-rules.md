@@ -45,9 +45,12 @@ settlement (see the failure modes in `docs/discovery.md`).
 
 - **IBAN** (ISO 13616): up to **34 characters** — 2-letter country code + 2
   check digits + the national account number (BBAN).
-- Examples: `DE89 3704 0044 0532 0130 00` (Germany, 22 chars),
+- Examples (all with valid mod-97 check digits, so they pass validation):
+  `DE89 3704 0044 0532 0130 00` (Germany, 22 chars),
   `FR14 2004 1010 0505 0001 3M02 606` (France, 27 chars),
-  `PT50 0000 0000 0000 0000 0000 0` (Portugal, 25 chars).
+  `PT77 0000 0000 0000 0000 0000 0` (Portugal, 25 chars — note the check
+  digits are 77 for this all-zero BBAN; a `PT50 …` version is format-only
+  and fails mod-97, remainder 71).
 - **Validation is mod-97**: move the first 4 characters to the end, convert
   letters to numbers (A=10 … Z=35), and the remainder of the division by 97
   must be 1. Implemented in issue #6.

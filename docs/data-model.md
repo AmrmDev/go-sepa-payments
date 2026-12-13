@@ -9,6 +9,13 @@
 > Table names follow the approved convention (§9 of `docs/architecture.md`):
 > prefix `sepa-`, kebab-case, no environment suffix in v1. Names arrive
 > via environment variables, never hardcoded.
+>
+> **Implementation status (2026-12-13):** the tables below are the design.
+> In code today, accounts and payments live in in-memory stores behind
+> repository ports (`internal/infrastructure/memory`); DynamoDB replaces
+> them port-for-port with the worker/ledger work. The `Payment` struct does
+> not carry `idempotency_key` yet — that field arrives with issues #12–#14.
+> Ledger entries do not exist yet (#19–#20).
 
 ## 1. Tables
 
@@ -175,8 +182,9 @@ query is needed later, it is a GSI on `sepa-payments` (`from_iban` /
   four tables to create locally and in Terraform (issue #22); the gain
   is a model anyone can follow without a map of overloaded keys.
 - **Cents as integers, never float** — money must not lose a cent to
-  binary rounding. The API accepts euros with two decimals and
-  converts to cents once, at validation.
+  binary rounding. The API takes `amount_cents` / `initial_balance_cents`
+  as integers, so no euro-to-cent conversion (and no rounding) happens
+  anywhere in the system.
 - **IBAN as the account key** — it is the natural identity in SEPA,
   and the statement and payment endpoints already speak IBAN. A
   surrogate account id would add a lookup to every operation.

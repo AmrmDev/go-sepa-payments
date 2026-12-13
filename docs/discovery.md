@@ -4,6 +4,10 @@
 > IBAN, TIPS/RT1, ISO 20022, PSD2 and Verification of Payee.
 > Day-to-day tracking lives in Notion (Projeto SEPA em Go, Backlog SEPA) and in
 > GitHub issues #1–#25. Nothing here moves real money.
+>
+> Implementation status lives in the README ("Current status" table): as of
+> 2026-12-13, IBAN validation, accounts and `POST /payments` are implemented;
+> idempotency, messaging and the ledger are still design only.
 
 ## 1. The problem
 
