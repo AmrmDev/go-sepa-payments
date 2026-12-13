@@ -5,6 +5,14 @@
 >
 > Diagram (happy path, AWS icons): [architecture.drawio](architecture.drawio)
 > — open it in draw.io (app.diagrams.net).
+>
+> **Implementation status (2026-12-13):** this document describes the target
+> design. Implemented so far: API validation and intake — IBAN mod-97 (#6),
+> accounts (#9) and `POST /payments` creating a `received` payment (#10),
+> all with in-memory stores. Not implemented yet: idempotency check (#12–#14),
+> SQS publish and settlement worker (#15–#18), ledger (#19–#20) and DynamoDB
+> persistence. The repository ports (`AccountRepository`, `PaymentRepository`)
+> are where the in-memory stores will be swapped for DynamoDB.
 
 ## 1. The big picture
 
@@ -33,8 +41,9 @@ settles, the ledger is the source of truth, and SNS tells everyone else.**
 
 ## 2. Request flow (happy path)
 
-1. `POST /payments` with `Idempotency-Key` header, from IBAN, to IBAN,
-   amount in EUR, payee name.
+1. `POST /payments` with `Idempotency-Key` header (from issue #12), from IBAN,
+   to IBAN, amount in euro cents (`amount_cents`, integer — never float),
+   payee name and currency `EUR`.
 2. **Validate** (sync, < 200 ms): IBANs pass mod-97, amount > 0 and ≤ €100,000
    (product limit), origin ≠ destination, currency is EUR.
 3. **Idempotency check** (DynamoDB conditional write): first time, store the
@@ -66,8 +75,8 @@ settles, the ledger is the source of truth, and SNS tells everyone else.**
 | Observability | Structured logs, CloudWatch metrics + alarms | Latency, queue depth, DLQ count, failed settlements |
 
 Local development runs all of this on **LocalStack** (SQS, SNS, DynamoDB on
-:4566). Production target is AWS (ECS or Lambda + API Gateway — decided in
-issue #22).
+:4566). Production target is AWS with **Lambda + API Gateway** (decision in
+§8; revisit above ~5M payments/month sustained, in issue #22).
 
 ## 4. Decisions and trade-offs
 
