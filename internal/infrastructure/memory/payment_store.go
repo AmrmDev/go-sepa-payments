@@ -28,3 +28,16 @@ func (s *PaymentStore) Save(payment *domain.Payment) error {
 	s.payments[payment.PaymentID] = &copy
 	return nil
 }
+
+// FindByID returns a copy of the stored payment, or
+// ErrPaymentNotFound. A copy, so callers cannot mutate the store.
+func (s *PaymentStore) FindByID(paymentID string) (*domain.Payment, error) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	payment, ok := s.payments[paymentID]
+	if !ok {
+		return nil, domain.ErrPaymentNotFound
+	}
+	copy := *payment
+	return &copy, nil
+}

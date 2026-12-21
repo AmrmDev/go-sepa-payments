@@ -6,8 +6,9 @@ SEPA Instant payments backend in Go — the European equivalent of Pix.
 Idempotent payments, SQS/SNS messaging, and a race-condition-safe ledger on AWS.
 
 > Status: **accounts & payments API**. Discovery, SEPA rules, architecture and
-> data model are documented; IBAN validation, the accounts API and
-> `POST /payments` are implemented and tested. Idempotency, the SQS worker,
+> data model are documented; IBAN validation, the accounts API,
+> `POST /payments`, `GET /payments/{id}` and the account statement are
+> implemented and tested. Idempotency, the SQS worker,
 > the ledger and DynamoDB are designed but not implemented yet — see
 > [Current status](#current-status). Nothing here moves real money.
 
@@ -22,13 +23,14 @@ Implemented today (in-memory stores, no AWS yet):
 | Create account | `POST /accounts` (#9) | IBAN + initial balance in cents |
 | Read account | `GET /accounts/{iban}` (#9) | |
 | Create payment | `POST /payments` (#10) | Validation only; status `received`, **balance is not moved** |
+| Read payment | `GET /payments/{id}` (#11) | Follow the status lifecycle after the 202 |
+| Account statement | `GET /accounts/{iban}/statement` (#11) | Ledger entries, newest first; empty until settlement writes entries (#16/#19) |
 | CI | `.github/workflows/ci.yml` | fmt, build, tests + 95% coverage gate, security (govulncheck + gosec) |
 
 Designed, not implemented yet:
 
 | Capability | Issue | Design |
 | --- | --- | --- |
-| Read payment + account statement | #11 | [docs/data-model.md](docs/data-model.md) §5–§6 |
 | Idempotency key (no double debit on retry) | #12–#14 | [docs/data-model.md](docs/data-model.md) §4 |
 | SQS publish + settlement worker + SNS fan-out | #15–#18 | [docs/architecture.md](docs/architecture.md) §2 |
 | Race-condition-safe ledger (conditional debit) | #19–#20 | [docs/data-model.md](docs/data-model.md) §2 |
@@ -98,6 +100,8 @@ docker compose up -d   # LocalStack: SQS, SNS, DynamoDB on :4566
 | `POST /accounts` | 201 | 400 invalid, 409 duplicate | Body: `{"iban":"…","initial_balance_cents":0}` |
 | `GET /accounts/{iban}` | 200 | 400 invalid IBAN, 404 missing | IBAN with or without spaces |
 | `POST /payments` | 202 | 400 invalid, 404 unknown account | See [Payments](#payments); status `received` |
+| `GET /payments/{id}` | 200 | 404 unknown id | Current payment status |
+| `GET /accounts/{iban}/statement` | 200 | 400 invalid IBAN, 404 missing | Ledger entries newest first; `entries: []` until settlement |
 
 All money is in euro cents (integer), never float.
 
@@ -136,6 +140,14 @@ curl -X POST localhost:8080/accounts \
   required, amount > 0 and ≤ €100,000 (10,000,000 cents), currency EUR.
   Invalid input → 400; payer or payee account missing → 404.
 
+- `GET /payments/{id}` — read a payment back and follow its status
+  (`received` today; the worker moves it to `settled`/`failed` in
+  issues #15–#18). Unknown id → 404.
+- `GET /accounts/{iban}/statement` — the account's ledger entries,
+  newest first. Entries are written by settlement, so the statement is
+  empty (`"entries": []`) until issues #16/#19 land. A `received`
+  payment has not moved money and never shows up here.
+
 ```bash
 curl -X POST localhost:8080/payments \
   -H 'Content-Type: application/json' \
@@ -167,7 +179,7 @@ cmd/api/                           # HTTP API entrypoint (+ test account seeds)
 internal/domain/                   # pure rules: IBAN validation, Account, Payment
 internal/application/              # use cases: AccountService, PaymentService
 internal/infrastructure/memory/    # in-memory repositories (dev/tests)
-internal/transport/http/           # HTTP handlers: accounts, POST /payments
+internal/transport/http/           # HTTP handlers: accounts, payments, statement
 docs/discovery.md                  # product discovery: problem, personas, scope
 docs/sepa-instant-rules.md         # SCT Inst rules the code follows
 docs/architecture.md               # architecture, trade-offs, FinOps, naming
@@ -181,7 +193,7 @@ docker-compose.yml                 # LocalStack for local development
 
 1. ✅ Discovery — product rules, architecture, data model (#1–#4)
 2. 🔄 Foundation — repo, IBAN validation, LocalStack, CI (#5–#8; IBAN #6 and CI done, structured logs in #8 still open)
-3. 🔄 Accounts & payments API (#9–#11; #9 and #10 done, #11 next)
+3. ✅ Accounts & payments API (#9–#11)
 4. ⏳ Idempotency (#12–#14)
 5. ⏳ Messaging — SQS worker, SNS fan-out, retry + DLQ (#15–#18)
 6. ⏳ Race-condition-safe ledger (#19–#20)

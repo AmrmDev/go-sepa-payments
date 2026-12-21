@@ -28,6 +28,14 @@ func (f *fakePaymentRepository) Save(payment *domain.Payment) error {
 	return nil
 }
 
+func (f *fakePaymentRepository) FindByID(paymentID string) (*domain.Payment, error) {
+	payment, ok := f.payments[paymentID]
+	if !ok {
+		return nil, domain.ErrPaymentNotFound
+	}
+	return payment, nil
+}
+
 func newPaymentServiceWithAccounts(t *testing.T) (*PaymentService, *fakePaymentRepository) {
 	t.Helper()
 	accounts := newFakeAccountRepository()
@@ -83,5 +91,23 @@ func TestPaymentServiceInvalidAndSaveError(t *testing.T) {
 	payments.saveErr = errors.New("store down")
 	if _, err := svc.CreatePayment("DE89 3704 0044 0532 0130 00", "FR14 2004 1010 0505 0001 3M02 606", "Marie Dupont", 100, "EUR"); err == nil || err.Error() != "store down" {
 		t.Errorf("CreatePayment with failing Save = %v, want 'store down'", err)
+	}
+}
+
+func TestPaymentServiceGet(t *testing.T) {
+	svc, _ := newPaymentServiceWithAccounts(t)
+	created, err := svc.CreatePayment("DE89 3704 0044 0532 0130 00", "FR14 2004 1010 0505 0001 3M02 606", "Marie Dupont", 50_00, "EUR")
+	if err != nil {
+		t.Fatalf("CreatePayment = %v, want nil", err)
+	}
+	found, err := svc.GetPayment(created.PaymentID)
+	if err != nil {
+		t.Fatalf("GetPayment = %v, want nil", err)
+	}
+	if found.PaymentID != created.PaymentID || found.Status != domain.PaymentStatusReceived {
+		t.Errorf("GetPayment = %+v, want the created payment in received", found)
+	}
+	if _, err := svc.GetPayment("does-not-exist"); !errors.Is(err, domain.ErrPaymentNotFound) {
+		t.Errorf("GetPayment(unknown) = %v, want ErrPaymentNotFound", err)
 	}
 }

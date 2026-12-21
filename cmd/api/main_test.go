@@ -47,7 +47,8 @@ func TestBuildMuxHealthAndSeededAccount(t *testing.T) {
 		t.Fatalf("seedTestAccounts = %v, want nil", err)
 	}
 	paymentService := application.NewPaymentService(memory.NewPaymentStore(), accountStore)
-	mux := buildMux(svc, paymentService)
+	statementService := application.NewStatementService(accountStore, memory.NewLedgerStore())
+	mux := buildMux(svc, paymentService, statementService)
 
 	req := httptest.NewRequest("GET", "/health", nil)
 	rec := httptest.NewRecorder()
@@ -71,5 +72,21 @@ func TestBuildMuxHealthAndSeededAccount(t *testing.T) {
 	mux.ServeHTTP(rec, req)
 	if rec.Code != http.StatusAccepted {
 		t.Errorf("POST /payments = %d, want 202: %s", rec.Code, rec.Body.String())
+	}
+
+	// Issue #11 routes are wired: statement of a seeded account is
+	// 200 (empty until settlement), unknown payment id is 404.
+	req = httptest.NewRequest("GET", "/accounts/DE89370400440532013000/statement", nil)
+	rec = httptest.NewRecorder()
+	mux.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Errorf("GET statement = %d, want 200: %s", rec.Code, rec.Body.String())
+	}
+
+	req = httptest.NewRequest("GET", "/payments/does-not-exist", nil)
+	rec = httptest.NewRecorder()
+	mux.ServeHTTP(rec, req)
+	if rec.Code != http.StatusNotFound {
+		t.Errorf("GET /payments/unknown = %d, want 404: %s", rec.Code, rec.Body.String())
 	}
 }

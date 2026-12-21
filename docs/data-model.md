@@ -10,12 +10,14 @@
 > prefix `sepa-`, kebab-case, no environment suffix in v1. Names arrive
 > via environment variables, never hardcoded.
 >
-> **Implementation status (2026-12-13):** the tables below are the design.
-> In code today, accounts and payments live in in-memory stores behind
-> repository ports (`internal/infrastructure/memory`); DynamoDB replaces
-> them port-for-port with the worker/ledger work. The `Payment` struct does
+> **Implementation status (2026-12-21):** the tables below are the design.
+> In code today, accounts, payments and ledger entries live in in-memory
+> stores behind repository ports (`internal/infrastructure/memory`);
+> DynamoDB replaces them port-for-port with the worker/ledger work. The
+> statement read side exists (#11, `GET /accounts/{iban}/statement`,
+> newest first) but no entries are written yet — settlement writes them
+> (#16/#19), so statements are empty for now. The `Payment` struct does
 > not carry `idempotency_key` yet — that field arrives with issues #12–#14.
-> Ledger entries do not exist yet (#19–#20).
 
 ## 1. Tables
 

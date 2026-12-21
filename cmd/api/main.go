@@ -46,9 +46,10 @@ func seedTestAccounts(service *application.AccountService) error {
 
 // buildMux wires the HTTP routes. Kept separate from main so the
 // wiring itself is testable without starting a server.
-func buildMux(accountService *application.AccountService, paymentService *application.PaymentService) *http.ServeMux {
+func buildMux(accountService *application.AccountService, paymentService *application.PaymentService, statementService *application.StatementService) *http.ServeMux {
 	accountHandler := transporthttp.NewAccountHandler(accountService)
 	paymentHandler := transporthttp.NewPaymentHandler(paymentService)
+	statementHandler := transporthttp.NewStatementHandler(statementService)
 	mux := http.NewServeMux()
 	mux.HandleFunc("/health", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
@@ -59,7 +60,9 @@ func buildMux(accountService *application.AccountService, paymentService *applic
 	})
 	mux.HandleFunc("POST /accounts", accountHandler.CreateAccount)
 	mux.HandleFunc("GET /accounts/{iban}", accountHandler.GetAccount)
+	mux.HandleFunc("GET /accounts/{iban}/statement", statementHandler.GetStatement)
 	mux.HandleFunc("POST /payments", paymentHandler.CreatePayment)
+	mux.HandleFunc("GET /payments/{id}", paymentHandler.GetPayment)
 	return mux
 }
 
@@ -71,6 +74,7 @@ func run(addr string) error {
 	accountStore := memory.NewAccountStore()
 	accountService := application.NewAccountService(accountStore)
 	paymentService := application.NewPaymentService(memory.NewPaymentStore(), accountStore)
+	statementService := application.NewStatementService(accountStore, memory.NewLedgerStore())
 
 	if err := seedTestAccounts(accountService); err != nil {
 		return err
@@ -82,7 +86,7 @@ func run(addr string) error {
 	// sending headers slowly. 5s is generous for this API.
 	server := &http.Server{
 		Addr:              addr,
-		Handler:           buildMux(accountService, paymentService),
+		Handler:           buildMux(accountService, paymentService, statementService),
 		ReadHeaderTimeout: 5 * time.Second,
 	}
 	return server.ListenAndServe()

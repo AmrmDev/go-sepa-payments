@@ -31,6 +31,7 @@ func newPaymentTestServer() *http.ServeMux {
 	h := NewPaymentHandler(paymentService)
 	mux := http.NewServeMux()
 	mux.HandleFunc("POST /payments", h.CreatePayment)
+	mux.HandleFunc("GET /payments/{id}", h.GetPayment)
 	return mux
 }
 
@@ -99,5 +100,38 @@ func TestPaymentHandlerErrors(t *testing.T) {
 				t.Errorf("POST /payments (%s) = %d, want %d: %s", tc.name, rec.Code, tc.want, rec.Body.String())
 			}
 		})
+	}
+}
+
+func TestPaymentHandlerGet(t *testing.T) {
+	mux := newPaymentTestServer()
+	rec := postPayment(t, mux, validPaymentBody())
+	if rec.Code != http.StatusAccepted {
+		t.Fatalf("POST /payments = %d, want 202: %s", rec.Code, rec.Body.String())
+	}
+	var created domain.Payment
+	if err := json.NewDecoder(rec.Body).Decode(&created); err != nil {
+		t.Fatalf("decoding created payment: %v", err)
+	}
+
+	req := httptest.NewRequest("GET", "/payments/"+created.PaymentID, nil)
+	rec = httptest.NewRecorder()
+	mux.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("GET /payments/{id} = %d, want 200: %s", rec.Code, rec.Body.String())
+	}
+	var found domain.Payment
+	if err := json.NewDecoder(rec.Body).Decode(&found); err != nil {
+		t.Fatalf("decoding found payment: %v", err)
+	}
+	if found.PaymentID != created.PaymentID || found.Status != domain.PaymentStatusReceived {
+		t.Errorf("GET /payments/{id} = %+v, want the created payment in received", found)
+	}
+
+	req = httptest.NewRequest("GET", "/payments/does-not-exist", nil)
+	rec = httptest.NewRecorder()
+	mux.ServeHTTP(rec, req)
+	if rec.Code != http.StatusNotFound {
+		t.Errorf("GET /payments/unknown = %d, want 404: %s", rec.Code, rec.Body.String())
 	}
 }

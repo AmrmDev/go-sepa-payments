@@ -9,7 +9,7 @@ import (
 	"github.com/AmrmDev/go-sepa-payments/internal/domain"
 )
 
-// PaymentHandler serves POST /payments.
+// PaymentHandler serves POST /payments and GET /payments/{id}.
 type PaymentHandler struct {
 	service *application.PaymentService
 }
@@ -48,4 +48,21 @@ func (h *PaymentHandler) CreatePayment(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusAccepted, payment)
+}
+
+// GetPayment handles GET /payments/{id}. 200 with the payment (its
+// current status in the received → processing → settled/failed
+// lifecycle), 404 when the id does not exist.
+func (h *PaymentHandler) GetPayment(w http.ResponseWriter, r *http.Request) {
+	payment, err := h.service.GetPayment(r.PathValue("id"))
+	if err != nil {
+		switch {
+		case errors.Is(err, domain.ErrPaymentNotFound):
+			writeError(w, http.StatusNotFound, err.Error())
+		default:
+			writeError(w, http.StatusInternalServerError, err.Error())
+		}
+		return
+	}
+	writeJSON(w, http.StatusOK, payment)
 }

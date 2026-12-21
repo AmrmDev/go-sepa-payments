@@ -28,6 +28,9 @@ const MaxPaymentAmountCents = 10_000_000
 // it guards the store all the same.
 var ErrPaymentExists = errors.New("payment already exists")
 
+// ErrPaymentNotFound is returned when no payment exists for an id.
+var ErrPaymentNotFound = errors.New("payment not found")
+
 // Payment is a SEPA Instant payment. It mirrors the sepa-payments
 // table in docs/data-model.md: money in euro cents (never float),
 // status starts at `received`, and the balance is NOT moved here —
@@ -108,8 +111,9 @@ func NewPayment(fromIBAN, toIBAN, payeeName string, amountCents int64, currency 
 // PaymentRepository is the port the application uses to store payments.
 // The in-memory implementation lives in internal/infrastructure/memory
 // (local dev and tests); the DynamoDB implementation arrives with the
-// worker/ledger work. FindByID is deliberately not here yet — it is
-// issue #11 (GET /payments/{id}).
+// worker/ledger work and maps FindByID to a GetItem by payment_id
+// (docs/data-model.md §6).
 type PaymentRepository interface {
 	Save(payment *Payment) error
+	FindByID(paymentID string) (*Payment, error)
 }

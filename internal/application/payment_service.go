@@ -4,9 +4,10 @@ import (
 	"github.com/AmrmDev/go-sepa-payments/internal/domain"
 )
 
-// PaymentService is the use case for creating payments (issue #10).
-// It validates through the domain, checks that both accounts exist,
-// and stores the payment in status `received`.
+// PaymentService is the use case for creating payments (issue #10)
+// and reading them back (issue #11). It validates through the domain,
+// checks that both accounts exist, and stores the payment in status
+// `received`.
 //
 // What it deliberately does NOT do yet: idempotency (issues #12–#14),
 // publishing to SQS (#15) or settlement (#16). A payment created here
@@ -42,4 +43,12 @@ func (s *PaymentService) CreatePayment(fromIBAN, toIBAN, payeeName string, amoun
 		return nil, err
 	}
 	return payment, nil
+}
+
+// GetPayment returns the payment for an id, or
+// domain.ErrPaymentNotFound. This is how a client follows the status
+// lifecycle (received → processing → settled/failed) after the 202
+// from CreatePayment.
+func (s *PaymentService) GetPayment(paymentID string) (*domain.Payment, error) {
+	return s.payments.FindByID(paymentID)
 }

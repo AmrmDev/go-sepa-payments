@@ -6,10 +6,11 @@
 > Diagram (happy path, AWS icons): [architecture.drawio](architecture.drawio)
 > — open it in draw.io (app.diagrams.net).
 >
-> **Implementation status (2026-12-13):** this document describes the target
+> **Implementation status (2026-12-21):** this document describes the target
 > design. Implemented so far: API validation and intake — IBAN mod-97 (#6),
-> accounts (#9) and `POST /payments` creating a `received` payment (#10),
-> all with in-memory stores. Not implemented yet: idempotency check (#12–#14),
+> accounts (#9), `POST /payments` creating a `received` payment (#10),
+> `GET /payments/{id}` and the statement read side (#11), all with
+> in-memory stores. Not implemented yet: idempotency check (#12–#14),
 > SQS publish and settlement worker (#15–#18), ledger (#19–#20) and DynamoDB
 > persistence. The repository ports (`AccountRepository`, `PaymentRepository`)
 > are where the in-memory stores will be swapped for DynamoDB.
